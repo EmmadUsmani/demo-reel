@@ -78,7 +78,7 @@ export default class Ssh extends Narrated {
       plate(g, 735, 402, 326, 199, INDIGO);
       marker(g, 'server', 898, 460, INDIGO);
       label(g, 'Static TCP forward', 898, 532, INDIGO, 'center');
-      detail(g, 'Host port 10100', 898, 571, C.gray600, 'center');
+      detail(g, 'Default host port 10100', 898, 571, C.gray600, 'center');
       detail(g, 'Web server on port 8000', 1516, 571, TEAL, 'center');
     });
     route(g, f, ports + 0.22, laptopToRelay, INDIGO, { pulse: false });

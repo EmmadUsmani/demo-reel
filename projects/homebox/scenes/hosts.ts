@@ -53,7 +53,7 @@ export default class Hosts extends Narrated {
       g.fillRect(952, 847, 2, 85);
       mark(g, 'network', 996, 869, host.ink, 43);
       text(g, 'Stable host ports', 1062, 877, { px: 34, weight: 650, color: host.ink });
-      text(g, 'First Ubuntu VM  ·  SSH 2201  ·  Web 10100–10199', 1062, 922, { px: 28, color: muted });
+      text(g, 'Index 1 defaults  ·  SSH 2201  ·  Web 10100–10199', 1062, 922, { px: 28, color: muted });
     });
   }
 }

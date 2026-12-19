@@ -3,17 +3,110 @@
 // Run `bun projects/homebox/capture.ts` from the demo-reel worktree.
 // HOMEBOX_SOURCE can point to another checkout with the desktop dependencies installed.
 // --live only reads the separately provisioned demo-reel VM in HOMEBOX_DEMO_HOME/b.
+// Ubuntu native capture from the production bundle built by desktop/scripts/build.js:
+//   bun projects/homebox/capture.ts --native
+// Review and redact the plates in the printed evidence directory before copying them into the edit:
+//   bun projects/homebox/capture.ts --publish-native RUN_DIR SHOT [SHOT ...]
+//   bun projects/homebox/capture.ts --publish-cli RUN_DIR CLIP SEGMENT [SEGMENT ...]
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, copyFileSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { Footage, launch, VIEWPORT } from '../../capture/lib';
+import { DPR, Footage, launch, VIEWPORT, type Shot } from '../../capture/lib';
+import type { Clip } from '../../capture/record';
 
 const engine = path.resolve(import.meta.dir, '../..');
 const source = process.env.HOMEBOX_SOURCE ?? path.join(homedir(), 'projects/homebox');
+const evidenceRoot = path.join(homedir(), 'projects/sandbox/tickets/homebox-demo-reel/capture');
+function evidenceDirectory() {
+  const output = realpathSync(process.argv[3] ?? '');
+  if (path.dirname(output) !== realpathSync(evidenceRoot)) throw new Error('Pass a capture run directory');
+  return output;
+}
+const mode = process.argv[2];
+if (mode === '--native' || mode === '--terminal-only') {
+  mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
+  const output = mkdtempSync(path.join(evidenceRoot, 'take-'));
+  console.log(`Capture evidence: ${output}`);
+  execFileSync('bash', [path.join(import.meta.dir, 'capture-linux.sh'), source, output, mode], { stdio: 'inherit' });
+  process.exit(0);
+}
+if (mode === '--publish-cli') {
+  const output = evidenceDirectory();
+  const [id, ...segments] = process.argv.slice(4);
+  const safeName = (value: string) => /^[a-z][a-z0-9-]+$/.test(value);
+  if (!id || !safeName(id) || !segments.length || new Set(segments).size !== segments.length ||
+      segments.some((name) => !safeName(name) || !existsSync(path.join(output, `${name}.mp4`)))) {
+    throw new Error('Pass a clip ID and the names of its reviewed MP4 segments without extensions');
+  }
+  const footage = new Footage('homebox');
+  const staging = mkdtempSync(path.join(output, 'frames-'));
+  const dir = path.join(footage.dir, id);
+  const clip: Clip = { dir: id, fps: 12, scrollY: 0, frames: [], marks: {} };
+  const boxes = { screen: { x: 0, y: 0, w: VIEWPORT.width, h: VIEWPORT.height } };
+  const terminalIndex = path.join(output, 'terminal-shots.json');
+  const terminalShots: Record<string, Shot> = existsSync(terminalIndex)
+    ? JSON.parse(readFileSync(terminalIndex, 'utf8')) : {};
+  const shotForSegment: Record<string, string> = { 'cli-create-progress': 'cli-create-start', 'cli-ssh': 'guest' };
+  for (const segment of segments) {
+    const frame = clip.frames.length;
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', path.join(output, `${segment}.mp4`),
+      '-an', '-vf', `fps=${clip.fps},scale=${VIEWPORT.width * DPR}:${VIEWPORT.height * DPR}`,
+      '-threads', '2', '-q:v', '4', '-start_number', String(frame), path.join(staging, '%06d.jpg')]);
+    const frames = readdirSync(staging).sort().slice(frame);
+    if (!frames.length) throw new Error(`Empty clip segment: ${segment}`);
+    clip.marks[segment] = { frame, scrollY: 0, boxes };
+    clip.frames.push(...frames.map((file) => ({ file, x: -100, y: -100, down: false })));
+    const shot = terminalShots[shotForSegment[segment] ?? segment];
+    clip.marks[`${segment}-end`] = { frame: clip.frames.length - 1, scrollY: 0, boxes: shot?.boxes ?? boxes };
+  }
+  mkdirSync(dir, { recursive: true });
+  for (const frame of clip.frames) copyFileSync(path.join(staging, frame.file), path.join(dir, frame.file));
+  footage.clips[id] = clip;
+  footage.save();
+  process.exit(0);
+}
+if (mode === '--publish-native') {
+  const output = evidenceDirectory();
+  const ids = [...new Set(process.argv.slice(4))];
+  if (!ids.length) throw new Error('List the shot IDs reviewed for publication');
+  const available: Record<string, Shot> = {};
+  for (const index of ['native-shots.json', 'terminal-shots.json']) {
+    const file = path.join(output, index);
+    if (existsSync(file)) Object.assign(available, JSON.parse(readFileSync(file, 'utf8')));
+  }
+  for (const id of ids) {
+    const shot = available[id];
+    if (!/^[a-z][a-z0-9-]+$/.test(id) || !shot || shot.file !== `${id}.png`) {
+      throw new Error(`Unknown capture shot: ${id}`);
+    }
+    const pixels = readFileSync(path.join(output, shot.file));
+    if (pixels.subarray(1, 4).toString() !== 'PNG' || pixels.readUInt32BE(16) !== shot.w * DPR ||
+        pixels.readUInt32BE(20) !== shot.h * DPR || shot.w > VIEWPORT.width || shot.h > VIEWPORT.height) {
+      throw new Error(`Unexpected framebuffer geometry: ${id}`);
+    }
+  }
+  const footage = new Footage('homebox');
+  for (const id of ids) {
+    const shot = available[id]!;
+    const destination = path.join(footage.dir, shot.file);
+    const staging = `${destination}.${process.pid}.png`;
+    copyFileSync(path.join(output, shot.file), staging);
+    try {
+      renameSync(staging, destination);
+    } finally {
+      rmSync(staging, { force: true });
+    }
+    footage.shots[id] = shot;
+  }
+  footage.save();
+  process.exit(0);
+}
+
 const xterm = path.join(source, 'desktop/frontend/node_modules/@xterm/xterm');
 const font = readFileSync(path.join(engine, 'node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2'));
-const box = path.join(engine, 'out/cli/box');
+const linuxBox = path.join(source, 'desktop/dist/homebox-linux/box');
+const box = existsSync(linuxBox) ? linuxBox : path.join(engine, 'out/cli/box');
 type Take = { id: string; args: string[]; expect: string; anchor: string; anchors?: Record<string, string> };
 const helpTakes: Take[] = [
   {
@@ -37,9 +130,10 @@ const takes = live ? [liveTake] : helpTakes;
 // The plate is a real xterm.js session displaying verbatim stdout from the CLI.
 // The dollar prompt and displayed argv are presentation, with no host or user name.
 if (process.argv.includes('--headed')) throw new Error('Capture runs headlessly only');
-const scratch = live ? realpathSync(process.env.HOMEBOX_DEMO_HOME ?? '') : mkdtempSync(path.join(engine, 'out/hb-'));
+mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
+const scratch = live ? realpathSync(process.env.HOMEBOX_DEMO_HOME ?? '') : mkdtempSync(path.join(evidenceRoot, 'help-'));
 if (live && !/^v[a-zA-Z0-9_]+$/.test(path.basename(scratch))) throw new Error('Specify the disposable demo home');
-if (path.dirname(scratch) !== realpathSync(path.join(engine, 'out'))) throw new Error('Capture requires an isolated home under out/');
+if (live && path.dirname(scratch) !== realpathSync(path.join(engine, 'out'))) throw new Error('Legacy SSH capture requires an isolated home under out/');
 try {
   const footage = new Footage('homebox');
   const { browser, page } = await launch({ colorScheme: 'dark' });

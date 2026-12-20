@@ -13,7 +13,7 @@ const chapter = (id: string, title: string, subtitle: string) =>
 const voice = (id: 'title' | 'end') => ({
   name: 'Homebox', line: SCRIPT[id], caption: written(SCRIPT[id]!), dur: lengths[id] + 1.7,
 });
-const plate = (shot: string) => ({ footage: 'homebox', shot, key: 'command', pad: 18 });
+const plate = (shot: string, key: string, pad: number) => ({ footage: 'homebox', shot, key, pad });
 
 export default {
   title: 'Homebox • A machine of its own',
@@ -28,9 +28,9 @@ export default {
   timeline: () => [
     E('title', 'title-card', { params: {
       ...voice('title'), subtitle: 'An isolated VM for your coding agent',
-      kicker: 'Development VMs on your hardware', cards: ['new', 'ssh', 'status'].map(plate),
+      kicker: 'Development VMs on your hardware', cards: [plate('cli-create-start', 'command', 20), plate('desktop-list', 'vm', 37), plate('desktop-create-form', 'create', 60)],
     } }),
-    scene('premise'), scene('session'), scene('workspace'),
+    scene('premise'), scene('session'), scene('desktop'), scene('workspace'),
     chapter('guests', 'Choosing a guest', 'What carries over when you start again?'),
     scene('images'), scene('profiles'), scene('nested'),
     chapter('architecture', 'Inside Homebox', 'From a command to a running machine'),
@@ -38,12 +38,12 @@ export default {
     chapter('isolation', 'The isolation boundary', 'What can a guest reach?'),
     scene('files'), scene('egress'),
     chapter('access', 'Getting in', 'Connecting to the right machine'),
-    scene('ssh'), scene('display'),
+    scene('ssh'), scene('viewer'), scene('display'),
     chapter('credentials', 'Delegating access', 'How a Git push gets its credentials'),
     scene('github'), scene('limits'),
     E('end', 'end-card', { overlap, params: {
       ...voice('end'), subtitle: 'github.com/EmmadUsmani/homebox',
-      chips: ['Your hardware', 'Isolated guests', 'Pinned SSH'], card: plate('guest'),
+      chips: ['Your hardware', 'Isolated guests', 'Pinned SSH'], card: plate('desktop-status', 'servers', 35),
     } }),
   ],
 } satisfies Edit;

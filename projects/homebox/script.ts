@@ -6,14 +6,17 @@ export const SCRIPT: Record<string, string> = {
   premise2: 'Homebox runs a virtual machine on your own hardware. Connect to it from your laptop over S.S.H.',
   premise3: 'Inside Ubuntu, the agent can start Docker containers and test a fix in Playwright. Claude Code and Codex are already installed.',
 
-  session1: 'On the host, run box new and give the machine a name. You can set its processor count, memory, and disk size.',
-  session2: 'Here, box S.S.H. runs a command in the guest. The reply tells us we’re running Linux on an Arm processor.',
-  session3: 'Once the app listens on port eight thousand in the guest, run box open on the host to see it in your browser.',
+  session1: 'On the Ubuntu host, box new creates demo-preview. Here we choose two processors, four gigs of memory, and nineteen gigs of disk.',
+  session2: 'Box S.S.H. runs a command in the guest. The reply shows Linux on an x eighty-six sixty-four processor.',
+  session3: 'We started the demo server separately over pinned S.S.H. Box status shows port eight thousand in the guest.',
+  session4: 'Box open loads the published preview in the host browser.',
 
-  workspace1: 'The desktop app uses Wails to connect a React interface to Go. You can create, start, or stop machines here.',
-  workspace2: 'Open a shell over pinned S.S.H., or browse files over S.F.T.P. to make a quick edit.',
-  editor: 'In the app, X term dot J.S. draws the terminal, and Monaco edits the files. Both share one connection to the guest.',
-  workspace3: 'Watch resource use, listeners, and live logs. Homebox pulls guest data over S.S.H. when you ask for it.',
+  workspace1: 'The desktop app lists the machines on this host. Open New V.M. to choose a profile, processor count, memory, and disk size.',
+  workspaceCreated: 'Homebox starts provisioning demo-studio. After the wait, the app confirms the new V.M. is provisioned and running.',
+  workspace2: 'Back in the C.L.I.-created demo-preview, Terminal opens a shell over pinned S.S.H.',
+  editor: 'Monaco opens the release notes in Files. Terminal and Files use the same pinned S.S.H. pool, with separate channels.',
+  workspace3: 'Overview shows resource use and listeners. In Logs, Follow streams the journal for the preview service.',
+  otherHosts: 'Under Other hosts, demo-lab points back to the same guest through a pinned loopback alias.',
 
   images1: 'With a managed Ubuntu base ready, box new clones the provisioned disk and runs a short update.',
   images2: 'Save a stopped Ubuntu box to reuse its disk. A clone gets fresh host keys, identity, and ports.',
@@ -56,7 +59,8 @@ export const SCRIPT: Record<string, string> = {
   ssh5: 'Web traffic takes a separate path. By default, the first Ubuntu box maps host port ten thousand one hundred to guest port eight thousand.',
 
   display1: 'For graphical work in Ubuntu, install the optional X.F.C.E. desktop. Kasm V.N.C. serves the display on guest loopback.',
-  display2: 'A one-time link opens the local viewer. The proxy carries its Web Socket traffic to the guest over pinned S.S.H.',
+  display2: 'The viewer shows the X.F.C.E. panel and confirms a clipboard copy to the host.',
+  displayPath: 'A one-time link opens the local viewer. The proxy carries its Web Socket traffic to the guest over pinned S.S.H.',
   display3: 'For Windows, a no V.N.C. viewer connects to Tight V.N.C. over S.S.H. The Mac prototype authenticated but showed a black screen.',
 
   github1: 'Suppose the fix is ready to push. On the host, you can enable the GitHub proxy for a stopped Ubuntu guest.',
@@ -73,7 +77,12 @@ export const SCRIPT: Record<string, string> = {
 const writtenForms: [RegExp, string][] = [
   [/X term dot J\.S\./g, 'xterm.js'],
   [/G visor’s network stack/g, 'gVisor’s netstack'],
-  [/box S\.S\.H\./g, 'box ssh'],
+  [/box S\.S\.H\./gi, 'box ssh'],
+  [/S\.S\.H\. Box status/g, 'SSH. box status'],
+  [/Box (open|status)/g, 'box $1'],
+  [/x eighty-six sixty-four/g, 'x86-64'],
+  [/nineteen gigs/g, '19 GiB'],
+  [/four gigs/g, '4 GiB'],
   [/Kasm V\.N\.C\./g, 'KasmVNC'],
   [/X\.F\.C\.E\./g, 'Xfce'],
   [/no V\.N\.C\./g, 'noVNC'],

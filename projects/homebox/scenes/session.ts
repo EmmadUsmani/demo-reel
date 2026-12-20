@@ -1,70 +1,76 @@
 import { loadFootage, type Footage } from '@engine/assets';
-import { backdrop, roundRect } from '@engine/draw';
-import { C, font, shadow } from '@engine/palette';
-import { type Frame } from '@engine/scene';
-import { ease, prog } from '@engine/util';
-import { mono, Narrated } from '../kit';
+import { ClipPlayer } from '@engine/clip';
+import type { Frame } from '@engine/scene';
+import { capture, closeup, heading, shot, type Crop } from '../footage-art';
+import { Narrated } from '../kit';
 
-const steps = [
-  ['new', 'Create a guest', 'box new demo-reel'],
-  ['guest', 'Connect to it', 'box ssh demo-reel'],
-  ['open', 'Visit the server', 'box open demo-reel 8000'],
-] as const;
+const createCrop: Crop = [0, 0, 870, 402];
+const statusCrop: Crop = [0, 0, 1125, 480];
+const browserCrop: Crop = [295, 28, 850, 405];
 
 export default class Session extends Narrated {
-  protected readonly ids = ['session1', 'session2', 'session3'];
+  protected readonly ids = ['session1', 'session2', 'session3', 'session4'];
   private footage!: Footage;
-  protected async setup() { this.footage = await loadFootage('homebox'); }
+  private player!: ClipPlayer;
 
-  render({ ambient, lt }: Frame) {
+  protected async setup() {
+    this.footage = await loadFootage('homebox');
+    const player = this.player = new ClipPlayer(this.footage, 'cli-workflow');
+    const play = (segment: string) => player.play(segment, segment + '-end');
+    const holdUntil = (beat: string) => {
+      const start = this.T(beat);
+      if (player.duration > start) throw new Error(`The CLI capture overruns ${beat}`);
+      player.until(start);
+    };
+    play('cli-create-start');
+    play('cli-create-progress');
+    play('cli-create-ready');
+    holdUntil('session2');
+    play('cli-ssh');
+    holdUntil('session3');
+    play('cli-status');
+    holdUntil('session4');
+    play('cli-open');
+  }
+
+  private get browserAt() { return this.player.timeOf('cli-open-end'); }
+
+  duration() { return Math.max(super.duration(), this.browserAt + 3.4); }
+
+  async prepare({ lt: t }: Frame) {
+    if (t < this.browserAt) await this.player.prepare(t);
+  }
+
+  render(f: Frame) {
+    const t = f.lt;
     const g = this.g;
-    backdrop(g, ambient);
-    g.fillStyle = C.accent700;
-    g.font = font('text', 28, 700);
-    g.fillText('THE COMMAND LINE', 120, 100);
-    g.font = font('display', 82);
-    g.fillStyle = C.ink;
-    g.fillText('From a fresh VM to a running app', 120, 210);
+    const player = this.player;
+    const section = 'COMMAND LINE  /  UBUNTU x86-64';
+    if (t >= this.browserAt) {
+      heading(g, f, section, 'The published preview', 'Live response from demo-preview');
+      shot(g, this.footage, 'cli-browser', browserCrop);
+      return;
+    }
 
-    steps.forEach(([shot, label, command], i) => {
-      const id = this.ids[i]!;
-      const enter = prog(lt, this.T(id) - 0.32, this.T(id) + 0.32, ease.inOutQuart);
-      const exit = i === steps.length - 1 ? 0 : prog(lt, this.E(id) - 0.32, this.E(id) + 0.32, ease.inOutQuart);
-      const active = enter - exit;
-      const y = 390 + i * 200;
-      g.save();
-      g.globalAlpha = 0.43 + 0.57 * active;
-      g.fillStyle = C.accent700;
-      g.font = font('text', 32, 600);
-      g.fillText(label, 120, y);
-      g.font = mono(36, 500);
-      g.fillStyle = C.ink;
-      g.fillText(command, 120, y + 64);
-      g.restore();
+    let crop: Crop = createCrop;
+    if (t < this.T('session2')) {
+      heading(g, f, section, 'Create demo-preview', 'Provisioning wait omitted · Output excerpt');
+    } else if (t < this.T('session3')) {
+      heading(g, f, section, 'Run a command in the guest', 'Pinned SSH · Linux x86-64');
+      const command = player.boxes('cli-ssh-end').command!;
+      // Keep the ready line, SSH call and result. The shell clear below them is outside the crop.
+      const focus: Crop = [0, command.y - 54, 635, 107];
+      crop = closeup([0, 0, 870, 392], focus, t, this.T('session2'), this.T('session2') + 1.1);
+    } else if (t < this.T('session4')) {
+      heading(g, f, section, 'Find the guest listener', 'Guest 8000 → Host 16300 · Addresses hidden');
+      crop = statusCrop;
+    } else {
+      heading(g, f, section, 'Open the published page', 'Launching the host browser');
+      const command = player.boxes('cli-open-end').command!;
+      crop = closeup(statusCrop, [0, command.y - 104, 1125, 172], t, this.T('session4'), this.T('session4') + 1.25);
+    }
 
-      if (active <= 0) return;
-      // Crop from the measured command row, keeping the live output or usage lines.
-      const plate = this.footage.shots[shot]!;
-      const origin = plate.boxes.command!;
-      const scale = this.footage.dpr;
-      g.save();
-      g.globalAlpha = active;
-      g.translate(782, 418 + (1 - active) * 16);
-      g.fillStyle = C.gray600;
-      g.font = font('text', 28, 500);
-      g.fillText(shot === 'guest' ? 'Ubuntu guest  /  SSH response' : 'CLI help  /  excerpt', 0, -34);
-      g.save();
-      g.shadowColor = shadow(0.14); g.shadowBlur = 38; g.shadowOffsetY = 14;
-      roundRect(g, 0, 0, 1018, 371, 26);
-      g.fillStyle = C.ink;
-      g.fill();
-      g.restore();
-      roundRect(g, 0, 0, 1018, 371, 26);
-      g.clip();
-      const zoom = 1.94 + 0.055 * prog(lt, this.T(id), this.E(id), ease.inOutQuart);
-      g.drawImage(plate.image, (origin.x - 30) * scale, (origin.y - 30) * scale,
-        1018 * scale / zoom, 371 * scale / zoom, 0, 0, 1018, 371);
-      g.restore();
-    });
+    const bitmap = player.bitmap(t);
+    if (bitmap) capture(g, bitmap, this.footage.dpr, crop, true);
   }
 }

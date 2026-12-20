@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Make switchable English subtitles and MP4 chapters from the same edit as the picture.
-import { openApp } from '../../scripts/lib';
+import path from 'node:path';
+import { openApp, parseArgs } from '../../scripts/lib';
 import { SCRIPT, written } from './script';
 
 type Caption = { id: string; at: number; end: number; text: string };
@@ -12,13 +13,15 @@ const breaks: Record<string, [seconds: number, nextWords: string][]> = {
   premise1: [[3.06, 'It needs'], [5.18, 'Should']],
   premise2: [[3.04, 'Connect']],
   premise3: [[3.52, 'and test'], [5.38, 'Claude']],
-  session1: [[2.98, 'You can']],
-  session2: [[3.29, 'The reply']],
-  session3: [[3.02, 'run box']],
-  workspace1: [[3.77, 'You can']],
-  workspace2: [[2.37, 'or browse']],
-  editor: [[3.10, 'and Monaco'], [5.13, 'Both']],
-  workspace3: [[3.21, 'Homebox']],
+  session1: [[3.79, 'Here we'], [5.56, '4 GiB']],
+  session2: [[2.96, 'The reply']],
+  session3: [[3.49, 'box status']],
+  workspace1: [[2.83, 'Open New'], [5.16, 'processor count']],
+  workspaceCreated: [[2.65, 'After the wait'], [4.12, 'confirms']],
+  workspace2: [[2.96, 'Terminal opens']],
+  editor: [[3.09, 'Terminal and'], [6.50, 'with separate']],
+  workspace3: [[2.87, 'In Logs']],
+  otherHosts: [[1.25, 'demo-lab']],
   images1: [[1.91, 'box new']],
   images2: [[2.90, 'A clone']],
   images3: [[2.65, 'If you'], [5.54, 'its login']],
@@ -52,7 +55,8 @@ const breaks: Record<string, [seconds: number, nextWords: string][]> = {
   ssh4: [[2.27, 'After'], [4.77, 'review']],
   ssh5: [[2.10, 'By default'], [4.95, 'host port']],
   display1: [[4.71, 'KasmVNC']],
-  display2: [[2.79, 'The proxy'], [5.50, 'to the guest']],
+  display2: [[2.36, 'confirms']],
+  displayPath: [[2.79, 'The proxy'], [5.50, 'to the guest']],
   display3: [[5.15, 'The Mac']],
   github1: [[2.10, 'On the host']],
   github2: [[1.33, 'a confined'], [5.54, 'Deletions']],
@@ -143,11 +147,14 @@ function optionalCaptions(mp4: Buffer) {
   throw new Error('No subtitle track in Homebox MP4');
 }
 
-if (import.meta.main && process.argv.includes('--optional-captions')) {
-  const input = await Bun.file('out/homebox-tracks.mp4').arrayBuffer();
-  await Bun.write('out/homebox.mp4', optionalCaptions(Buffer.from(input)));
-} else if (import.meta.main) {
-  const out = 'out/audio-homebox';
+if (import.meta.main) {
+  const { opt, flag } = parseArgs(process.argv.slice(2));
+  if (flag('optional-captions')) {
+    const input = await Bun.file(opt('input', 'out/homebox-tracks.mp4')!).arrayBuffer();
+    await Bun.write(opt('out', 'out/homebox.mp4')!, optionalCaptions(Buffer.from(input)));
+    process.exit(0);
+  }
+  const out = path.resolve(opt('out', 'out/audio-homebox')!);
   const captions: Caption[] = await Bun.file(out + '/captions.json').json();
   await Bun.write(out + '/en.srt', subtitles(captions));
   const { page, browser, stop } = await openApp({ edit: 'homebox' });

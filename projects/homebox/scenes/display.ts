@@ -6,17 +6,17 @@ import { Narrated, text } from '../kit';
 const displays = [
   { y: 409, name: 'Ubuntu', service: 'Xfce + KasmVNC', viewer: 'KasmVNC viewer' },
   { y: 767, name: 'macOS prototype', service: 'Screen Sharing', viewer: 'Black screen' },
-  { y: 588, name: 'Windows', service: 'TightVNC', viewer: 'noVNC' },
+  { y: 588, name: 'Windows Server 2025', service: 'TightVNC', viewer: 'noVNC' },
 ];
 
 export default class Display extends Narrated {
-  protected readonly ids = ['display1', 'display2', 'display3'];
+  protected readonly ids = ['displayPath', 'display3'];
 
   render(f: Frame) {
     const { g } = this;
     const t = f.lt;
-    const ubuntu = this.T('display1');
-    const tunnel = this.T('display2');
+    const ubuntu = 0.06;
+    const tunnel = this.T('displayPath');
     const otherGuests = this.T('display3');
 
     introduction(g, f, 'Remote desktop', 'A display inside the SSH tunnel');
@@ -29,7 +29,7 @@ export default class Display extends Narrated {
       plate(g, 654, 307, 510, 571, INDIGO, false);
       plate(g, 120, 307, 420, 571, INDIGO, false);
       label(g, 'Pinned SSH tunnel', 696, 361, INDIGO);
-      label(g, 'Browser or app', 154, 361, INDIGO);
+      label(g, 'Local viewer proxy', 154, 361, INDIGO);
     });
 
     displays.forEach(({ y, name, service, viewer }, index) => {
@@ -50,7 +50,7 @@ export default class Display extends Narrated {
 
     appear(g, t, tunnel + 0.6, () => {
       text(g, 'box desktop NAME', 120, 940, { family: 'mono', px: 27, color: INDIGO });
-      detail(g, 'A one-time link opens the viewer. A local proxy tunnels WebSocket traffic.', 432, 940, C.gray700);
+      detail(g, 'The app opens its native view. The local proxy tunnels WebSocket traffic.', 432, 940, C.gray700);
     });
     appear(g, t, otherGuests + 3.55, () => {
       detail(g, 'The macOS prototype authenticated but did not show a usable desktop.', 432, 981, C.gray700);

@@ -1,5 +1,6 @@
 """Record the production GTK app on the capture runner's private Xvfb."""
 
+import ctypes
 import importlib.util
 import json
 import os
@@ -57,10 +58,15 @@ def native_shot(name, *anchors):
     file = name + ".png"
     pixels.savev(str(output / file), "png", [], [])
     shots[name] = {"file": file, "w": w, "h": h, "scrollY": 0, "boxes": boxes}
+    if phase == "preview":
+        save_shot_index()
+    print(f"Captured {name} ({w}x{h} at {scale}x)", flush=True)
+
+
+def save_shot_index():
     pending = shot_index.with_suffix(".json.part")
     pending.write_text(json.dumps(shots, indent=2) + "\n")
     pending.replace(shot_index)
-    print(f"Captured {name} ({w}x{h} at {scale}x)", flush=True)
 
 
 class Keyboard(ui.Keyboard):
@@ -69,12 +75,27 @@ class Keyboard(ui.Keyboard):
         for character in text:
             self.key(punctuation.get(character, character))
 
+    def scroll_down(self, node):
+        rect = Atspi.Component.get_extents(node, Atspi.CoordType.SCREEN)
+        self.xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                                                   ctypes.c_int, ctypes.c_ulong]
+        self.xtst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint,
+                                                   ctypes.c_int, ctypes.c_ulong]
+        scale = int(os.environ["GDK_SCALE"])
+        x, y = (rect.x + rect.width // 2) * scale, (rect.y + rect.height // 2) * scale
+        self.xtst.XTestFakeMotionEvent(self.display, -1, x, y, 0)
+        for _ in range(3):
+            self.xtst.XTestFakeButtonEvent(self.display, 5, True, 0)
+            self.xtst.XTestFakeButtonEvent(self.display, 5, False, 0)
+        self.x11.XFlush(self.display)
+
 
 def tab(name):
     ui.press(window, name, "page tab")
 
 
 def capture_creation():
+    name = "demo-studio"
     ui.named(window, "No VMs on this host", "heading")
     ui.press(window, "Set up this host")
     ui.operation(window, "Host setup complete", "Host setup failed", 60)
@@ -84,23 +105,32 @@ def capture_creation():
     ui.press(window, "New VM")
     ui.enabled(window, "Create VM")
     keyboard = Keyboard(app.pid)
-    for label, value in [("VM name", "demo-studio"), ("CPUs", "2"), ("Memory (GiB)", "4"), ("Disk (GiB)", "19")]:
+    for label, value in [("VM name", name), ("CPUs", "2"), ("Memory (GiB)", "4"), ("Disk (GiB)", "19")]:
         ui.enter(window, keyboard, label, value)
-    native_shot("desktop-create-form", ("create", ui.enabled(window, "Create VM")))
+    native_shot("desktop-create-form", ("form", ui.named(window, "New VM", "dialog")),
+                ("create", ui.enabled(window, "Create VM")))
     ui.press(window, "Create VM")
     message = ui.visible_text(window, "Creating VM…")
     native_shot("desktop-creating", ("progress", message))
-    try:
-        ui.operation(window, "VM created", "VM creation failed", 2700)
-    except RuntimeError as error:
-        if not str(error).startswith("VM creation failed"):
-            raise
-        native_shot("desktop-create-failed")
-        # The app offers retry when Homebox reports a provisioning error.
-        if not any(node.get_name() == "Retry provisioning" for node in ui.descendants(window)):
-            raise
-        (output / "desktop-provisioning-failed").write_text(f"{error}\n")
-        print(f"demo-studio: {error}. Continuing with the separate CLI guest.")
+    success = f"VM created · {name}"
+    ui.operation(window, success, "VM creation failed", 2700)
+    row = f"{name}.*\\brunning"
+    ui.named(window, row, "button", 60)
+    log = ui.visible_text(window, f"Provisioned {name}", timeout=60)
+    status = json.loads(cli("status", name, "--json"))
+    provision = status.get("provisioning", {})
+    if (status["name"] != name or status["state"] != "running" or not status.get("guest")
+            or status.get("errors") or not provision.get("finished_at") or provision.get("error")):
+        raise RuntimeError("Homebox did not report a healthy provisioned demo VM")
+    keyboard.scroll_down(ui.named(window, "Servers", "heading"))
+    native_shot("desktop-created", ("result", ui.visible_text(window, success)),
+                ("vm", ui.named(window, row, "button")),
+                ("status", ui.named(window, "VM status and actions")),
+                ("health", ui.named(window, "Health and provisioning", "heading")),
+                ("log", log))
+    print(f"{name}: GUI confirmed creation, VM running with guest readings, "
+          f"provisioned at {provision['finished_at']}, LAN publishing disabled")
+    save_shot_index()
 
 
 def capture_running_guest():

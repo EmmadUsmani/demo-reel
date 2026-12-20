@@ -12,7 +12,7 @@ export const SCRIPT: Record<string, string> = {
   session4: 'Box open loads the published preview in the host browser.',
 
   workspace1: 'The desktop app lists the machines on this host. Open New V.M. to choose a profile, processor count, memory, and disk size.',
-  workspaceAttempt: 'This separate demo-studio attempt reached provisioning, then failed during the Claude Code download.',
+  workspaceCreated: 'Homebox starts provisioning demo-studio. After the wait, the app confirms the new V.M. is provisioned and running.',
   workspace2: 'Back in the C.L.I.-created demo-preview, Terminal opens a shell over pinned S.S.H.',
   editor: 'Monaco opens the release notes in Files. Terminal and Files use the same pinned S.S.H. pool, with separate channels.',
   workspace3: 'Overview shows resource use and listeners. In Logs, Follow streams the journal for the preview service.',

@@ -13,10 +13,13 @@ type View = {
   focus?: Crop;
 };
 
+const creationCrop: Crop = [276, 76, 450, 266];
+
 const views: View[] = [
   { id: 'workspace1', plate: 'list', title: 'Machines on this host', note: 'Linux desktop app', crop: [0, 54, 1085, 505] },
-  { id: 'workspace1', fraction: 0.34, plate: 'create-form', title: 'Configure a new VM', note: 'Separate attempt · demo-studio', crop: [419, 223, 442, 380], focus: [429, 232, 422, 359] },
-  { id: 'workspaceAttempt', plate: 'creating', title: 'Creating demo-studio', note: 'Wait omitted · Later failed at the Claude Code download', crop: [0, 49, 880, 405] },
+  { id: 'workspace1', fraction: 0.34, plate: 'create-form', title: 'Configure a new VM', note: 'Ubuntu guest · demo-studio', crop: [419, 223, 442, 380], focus: [429, 232, 422, 359] },
+  { id: 'workspaceCreated', plate: 'creating', title: 'Creating demo-studio', note: 'Provisioning wait omitted', crop: creationCrop },
+  { id: 'workspaceCreated', fraction: 0.34, plate: 'created', title: 'demo-studio is ready', note: 'Provisioning wait omitted', crop: creationCrop },
   { id: 'workspace2', plate: 'terminal', title: 'Back in demo-preview', note: 'CLI-created guest · Terminal over pinned SSH', crop: [260, 76, 760, 355], focus: [270, 80, 640, 299] },
   { id: 'editor', plate: 'files', title: 'Open release notes in Files', note: 'Monaco editor · Files over SFTP', crop: [275, 123, 920, 432], focus: [279, 129, 790, 375] },
   { id: 'workspace3', plate: 'status', title: 'Check the running guest', note: 'Overview · Resources and published listener', crop: [277, 135, 984, 465], focus: [277, 135, 491, 460] },
@@ -25,7 +28,7 @@ const views: View[] = [
 ];
 
 export default class Desktop extends Narrated {
-  protected readonly ids = ['workspace1', 'workspaceAttempt', 'workspace2', 'editor', 'workspace3', 'otherHosts'];
+  protected readonly ids = ['workspace1', 'workspaceCreated', 'workspace2', 'editor', 'workspace3', 'otherHosts'];
   private footage!: Footage;
   protected async setup() { this.footage = await loadFootage('homebox'); }
 

@@ -4,7 +4,7 @@
 // HOMEBOX_SOURCE can point to another checkout with the desktop dependencies installed.
 // --live only reads the separately provisioned demo-reel VM in HOMEBOX_DEMO_HOME/b.
 // Ubuntu native capture from the production bundle built by desktop/scripts/build.js:
-//   bun projects/homebox/capture.ts --native
+//   bun projects/homebox/capture.ts --native   # or --creation-only for the desktop creation plates
 // Review and redact the plates in the printed evidence directory before copying them into the edit:
 //   bun projects/homebox/capture.ts --publish-native RUN_DIR SHOT [SHOT ...]
 //   bun projects/homebox/capture.ts --publish-cli RUN_DIR CLIP SEGMENT [SEGMENT ...]
@@ -24,7 +24,7 @@ function evidenceDirectory() {
   return output;
 }
 const mode = process.argv[2];
-if (mode === '--native' || mode === '--terminal-only') {
+if (mode === '--native' || mode === '--creation-only' || mode === '--terminal-only') {
   mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 });
   const output = mkdtempSync(path.join(evidenceRoot, 'take-'));
   console.log(`Capture evidence: ${output}`);

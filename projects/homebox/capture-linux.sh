@@ -11,7 +11,7 @@ case "$evidence" in
     *) echo "Choose a run directory under the capture evidence root." >&2; exit 1 ;;
 esac
 case "$mode" in
-    --native|--terminal-only) ;;
+    --native|--creation-only|--terminal-only) ;;
     *) echo "Unknown capture mode: $mode" >&2; exit 1 ;;
 esac
 if [[ ! -d "$evidence" || -n "$(find "$evidence" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
@@ -21,7 +21,7 @@ fi
 
 bundle="$source_repo/desktop/dist/homebox-linux"
 box="$bundle/box"
-if [[ ! -x "$box" || ( "$mode" == "--native" && ! -x "$bundle/homebox" ) ]]; then
+if [[ ! -x "$box" || ( "$mode" != "--terminal-only" && ! -x "$bundle/homebox" ) ]]; then
     echo "Build the Homebox production bundle before capturing." >&2
     exit 1
 fi
@@ -53,6 +53,10 @@ cleanup() {
         echo "VM cleanup failed. Retained private state at $scratch." >&2
         exit 1
     fi
+    # WebKit's document portal can leave a FUSE mount after the private bus exits.
+    if findmnt -n --mountpoint "$XDG_RUNTIME_DIR/doc" -t fuse.portal >/dev/null; then
+        fusermount3 -u "$XDG_RUNTIME_DIR/doc"
+    fi
     rm -rf -- "$scratch" "$TMPDIR"
     echo "Capture VM cleanup complete."
     exit "$result"
@@ -74,7 +78,9 @@ else
     run_x11 "$capture_dir/capture-linux.py" "$source_repo" "$evidence" create >"$evidence/desktop.log" 2>&1
     remove_vm demo-studio >>"$evidence/desktop.log" 2>&1
 fi
-run_x11 "$capture_dir/capture-terminal.py" "$bundle" "$evidence" >"$evidence/terminal.log" 2>&1
+if [[ "$mode" != "--creation-only" ]]; then
+    run_x11 "$capture_dir/capture-terminal.py" "$bundle" "$evidence" >"$evidence/terminal.log" 2>&1
+fi
 if [[ "$mode" == "--native" ]]; then
     run_x11 "$capture_dir/capture-linux.py" "$source_repo" "$evidence" preview >>"$evidence/desktop.log" 2>&1
 fi

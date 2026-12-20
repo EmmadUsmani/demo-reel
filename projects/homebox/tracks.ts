@@ -17,7 +17,7 @@ const breaks: Record<string, [seconds: number, nextWords: string][]> = {
   session2: [[2.96, 'The reply']],
   session3: [[3.49, 'box status']],
   workspace1: [[2.83, 'Open New'], [5.16, 'processor count']],
-  workspaceAttempt: [[3.27, 'then failed']],
+  workspaceCreated: [[2.65, 'After the wait'], [4.12, 'confirms']],
   workspace2: [[2.96, 'Terminal opens']],
   editor: [[3.09, 'Terminal and'], [6.50, 'with separate']],
   workspace3: [[2.87, 'In Logs']],
